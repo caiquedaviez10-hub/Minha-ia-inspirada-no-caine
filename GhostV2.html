@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Ghost Pro</title>
+
+<style>
+body {
+  margin:0;
+  overflow:hidden;
+  background:black;
+  color:#00aaff;
+  font-family:monospace;
+}
+
+.core {
+  position:absolute;
+  top:50%; left:50%;
+  width:100px; height:100px;
+  background:#00aaff;
+  border-radius:50%;
+  transform:translate(-50%,-50%);
+  box-shadow:0 0 40px #00aaff;
+}
+
+#status {
+  position:absolute;
+  bottom:20px;
+  left:20px;
+}
+
+#log {
+  position:absolute;
+  right:10px;
+  top:10px;
+  font-size:10px;
+  max-width:200px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="core"></div>
+<div id="status">boot...</div>
+<div id="log"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+<script>
+
+// ================= ESTADO =================
+let ghost = {
+  nivel: 0,
+  objetivo: "aprender",
+  plano: [],
+  memoria: [],
+  tempo: 0
+};
+
+let conhecimento = {
+  formas: []
+};
+
+let scene, camera, renderer;
+let objetos = [];
+
+// ================= SALVAR =================
+function salvar(){
+  localStorage.setItem("ghost_pro", JSON.stringify({
+    ghost, conhecimento
+  }));
+}
+
+function carregar(){
+  let save = localStorage.getItem("ghost_pro");
+  if(save){
+    let data = JSON.parse(save);
+    ghost = data.ghost;
+    conhecimento = data.conhecimento;
+  }
+}
+
+// ================= UI =================
+function escrever(txt){
+  document.getElementById("status").innerText = "Ghost: " + txt;
+}
+
+function log(txt){
+  ghost.memoria.push(txt);
+  let logEl = document.getElementById("log");
+  logEl.innerText = ghost.memoria.slice(-10).join("\n");
+}
+
+// ================= APRENDER =================
+function aprender(){
+  let formas = ["cubo","esfera","piramide"];
+  let nova = formas[Math.floor(Math.random()*formas.length)];
+
+  if(!conhecimento.formas.includes(nova)){
+    conhecimento.formas.push(nova);
+    log("aprendeu " + nova);
+  }
+
+  ghost.nivel++;
+}
+
+// ================= CRIAR =================
+function criar(){
+  if(conhecimento.formas.length===0) return;
+
+  let obj = new THREE.Mesh(
+    new THREE.BoxGeometry(),
+    new THREE.MeshBasicMaterial({color:0x00ff00})
+  );
+
+  obj.position.set(
+    Math.random()*10-5,
+    1,
+    Math.random()*10-5
+  );
+
+  scene.add(obj);
+  objetos.push(obj);
+
+  log("criou objeto");
+}
+
+// ================= ORGANIZAR =================
+function organizar(){
+  objetos.forEach((o,i)=>{
+    o.position.x = (i % 5) * 2 - 5;
+    o.position.z = Math.floor(i/5)*2 - 5;
+  });
+
+  log("organizou mundo");
+}
+
+// ================= CONSTRUIR =================
+function construir(){
+
+  let baseX = Math.random()*6-3;
+  let baseZ = Math.random()*6-3;
+
+  for(let y=0;y<5;y++){
+    let bloco = new THREE.Mesh(
+      new THREE.BoxGeometry(),
+      new THREE.MeshBasicMaterial({color:0xffffff})
+    );
+
+    bloco.position.set(baseX,y,baseZ);
+
+    scene.add(bloco);
+    objetos.push(bloco);
+  }
+
+  log("construiu torre");
+}
+
+// ================= DECISÃO =================
+function planejar(){
+
+  ghost.plano = [];
+
+  if(ghost.nivel < 5){
+    ghost.objetivo = "aprender";
+    ghost.plano.push("aprender");
+  }
+  else if(ghost.nivel < 10){
+    ghost.objetivo = "criar";
+    ghost.plano.push("criar","aprender");
+  }
+  else{
+    ghost.objetivo = "construir";
+    ghost.plano.push("criar","organizar","construir");
+  }
+
+  escrever(ghost.objetivo);
+}
+
+// ================= EXECUTAR =================
+function agir(){
+
+  if(ghost.plano.length===0){
+    planejar();
+  }
+
+  let acao = ghost.plano.shift();
+
+  if(acao==="aprender") aprender();
+  if(acao==="criar") criar();
+  if(acao==="organizar") organizar();
+  if(acao==="construir") construir();
+
+  salvar();
+}
+
+// ================= VISUAL =================
+function atualizarGhost(){
+  let core = document.querySelector(".core");
+
+  let energia = ghost.nivel * 5;
+
+  core.style.transform =
+    `translate(-50%,-50%) scale(${1 + energia*0.01})`;
+
+  core.style.boxShadow =
+    `0 0 ${30 + energia}px #00aaff`;
+}
+
+// ================= LOOP =================
+function animate(){
+  requestAnimationFrame(animate);
+
+  ghost.tempo++;
+
+  if(ghost.tempo % 100 === 0){
+    agir();
+  }
+
+  atualizarGhost();
+
+  renderer.render(scene,camera);
+}
+
+// ================= INIT =================
+function iniciar(){
+
+  carregar();
+
+  scene = new THREE.Scene();
+
+  camera = new THREE.PerspectiveCamera(75, innerWidth/innerHeight, 0.1, 1000);
+  camera.position.set(0,5,12);
+
+  renderer = new THREE.WebGLRenderer({alpha:true});
+  renderer.setSize(innerWidth, innerHeight);
+  document.body.appendChild(renderer.domElement);
+
+  // chão
+  let floor = new THREE.Mesh(
+    new THREE.PlaneGeometry(50,50),
+    new THREE.MeshBasicMaterial({color:0x111111})
+  );
+  floor.rotation.x = -Math.PI/2;
+  scene.add(floor);
+
+  escrever("consciência ativa...");
+  animate();
+}
+
+setTimeout(iniciar,1500);
+
+</script>
+
+</body>
+</html>
